@@ -22,7 +22,8 @@ appStateRoute.get('/app-state', async (c) => {
     return c.json({
       lists: [],
       checkedItems: {},
-      basketItems: {}
+      basketItems: {},
+      shoppingMemo: '',
     })
   }
 

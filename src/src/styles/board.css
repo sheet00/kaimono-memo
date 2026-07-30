@@ -104,6 +104,104 @@
   color: #fffaf5;
 }
 
+.memo-button {
+  background: rgba(92, 122, 88, 0.12);
+  color: #486344;
+}
+
+.memo-dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(51, 38, 29, 0.35);
+}
+
+.memo-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(48rem, 100%);
+  min-height: min(36rem, calc(100svh - 32px));
+  max-height: calc(100svh - 32px);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--column-border);
+  border-radius: 20px;
+  background: #fffaf5;
+  box-shadow: 0 20px 48px rgba(58, 39, 20, 0.24);
+}
+
+.memo-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memo-dialog-header h1,
+.memo-dialog-header p {
+  margin: 0;
+}
+
+.memo-dialog-header h1 {
+  color: var(--text-strong);
+  font-size: 1.2rem;
+}
+
+.memo-dialog-header p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.memo-close-button {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(162, 75, 45, 0.08);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.memo-textarea {
+  width: 100%;
+  flex: 1;
+  min-height: 22rem;
+  resize: vertical;
+  box-sizing: border-box;
+  border: 1px solid rgba(162, 75, 45, 0.24);
+  border-radius: 14px;
+  padding: 12px;
+  background: #fff;
+  color: var(--text-strong);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.memo-textarea:focus {
+  outline: 2px solid rgba(162, 75, 45, 0.35);
+  outline-offset: 2px;
+}
+
+.memo-done-button {
+  align-self: flex-end;
+  border: 0;
+  border-radius: 12px;
+  padding: 0.7rem 1rem;
+  background: #5c7a58;
+  color: #f8fff3;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .health-check-button {
   border: 0;
   border-radius: 12px;
@@ -671,6 +769,21 @@
     flex-shrink: 0;
     padding: 0.6rem 0.8rem;
     font-size: 0.875rem;
+  }
+
+  .memo-dialog-backdrop {
+    align-items: center;
+    padding: 12px;
+  }
+
+  .memo-dialog {
+    width: 100%;
+    min-height: 0;
+    max-height: calc(100svh - 16px);
+  }
+
+  .memo-textarea {
+    min-height: min(45svh, 20rem);
   }
 
   .board-column {

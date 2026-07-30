@@ -17,6 +17,7 @@ type ImportedAppState = {
   lists: BoardColumn[]
   checkedItems: CheckedItems
   basketItems: BasketItems
+  shoppingMemo: string
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -59,7 +60,12 @@ const parseImportedAppState = (value: unknown): ImportedAppState | null => {
   const basketItems = readMarkedItems(value.basketItems)
   if (!checkedItems || !basketItems) return null
 
-  return { lists, checkedItems, basketItems }
+  return {
+    lists,
+    checkedItems,
+    basketItems,
+    shoppingMemo: typeof value.shoppingMemo === 'string' ? value.shoppingMemo : '',
+  }
 }
 
 const listKey = (() => {
@@ -110,6 +116,8 @@ function App() {
   const [pageMode, setPageMode] = useState<PageMode>('lists')
   const [checkedItems, setCheckedItems] = useState<CheckedItems>({})
   const [basketItems, setBasketItems] = useState<BasketItems>({})
+  const [shoppingMemo, setShoppingMemo] = useState('')
+  const [isMemoOpen, setIsMemoOpen] = useState(false)
   const [isLoaded, setIsLoaded] = useState(false)
   const [itemSearchQuery, setItemSearchQuery] = useState('')
   const [expandedMobileColumnId, setExpandedMobileColumnId] = useState<string | null>(null)
@@ -131,6 +139,7 @@ function App() {
         const rawLists = Array.isArray(rawData.lists) ? rawData.lists : []
         const rawChecked = isRecord(rawData.checkedItems) ? rawData.checkedItems : {}
         const rawBasket = isRecord(rawData.basketItems) ? rawData.basketItems : {}
+        const rawShoppingMemo = typeof rawData.shoppingMemo === 'string' ? rawData.shoppingMemo : ''
 
         const itemKeyToUuidMap = new Map<string, string>()
 
@@ -189,6 +198,7 @@ function App() {
         setExpandedMobileColumnId(migratedLists[0]?.id ?? null)
         setCheckedItems(migratedCheckedItems)
         setBasketItems(migratedBasketItems)
+        setShoppingMemo(rawShoppingMemo)
         setIsLoaded(true)
       } catch (error) {
         console.error('Failed to fetch app state:', error)
@@ -218,6 +228,7 @@ function App() {
             })),
             checkedItems,
             basketItems,
+            shoppingMemo,
           }),
         })
         if (!response.ok) {
@@ -229,7 +240,7 @@ function App() {
     }
 
     saveAppState()
-  }, [columns, checkedItems, basketItems, isLoaded])
+  }, [columns, checkedItems, basketItems, shoppingMemo, isLoaded])
 
 
 
@@ -283,6 +294,7 @@ function App() {
       })),
       checkedItems,
       basketItems,
+      shoppingMemo,
     }
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -317,6 +329,7 @@ function App() {
       setColumns(importedData.lists)
       setCheckedItems(importedData.checkedItems)
       setBasketItems(importedData.basketItems)
+      setShoppingMemo(importedData.shoppingMemo)
     } catch {
       window.alert('JSONファイルを読み込めませんでした。ファイルの内容を確認してください。')
     }
@@ -342,13 +355,21 @@ function App() {
           >
             リスト一覧
           </button>
-          <button
-            type="button"
-            className={`top-nav-button ${pageMode === 'shopping' && listKey !== 'sample' ? 'is-active' : ''}`}
-            onClick={() => setPageMode('shopping')}
-          >
-            買い物リスト
-          </button>
+        <button
+          type="button"
+          className={`top-nav-button ${pageMode === 'shopping' && listKey !== 'sample' ? 'is-active' : ''}`}
+          onClick={() => setPageMode('shopping')}
+        >
+          買い物リスト
+        </button>
+        <button
+          type="button"
+          className="top-nav-button memo-button"
+          onClick={() => setIsMemoOpen(true)}
+          aria-label="買い物メモを開く"
+        >
+          メモ
+        </button>
         </div>
         {pageMode === 'lists' ? (
           <ItemSearchField
@@ -546,6 +567,35 @@ function App() {
           onCompleteShopping={shoppingBoard.completeShopping}
         />
       )}
+      {isMemoOpen ? (
+        <div className="memo-dialog-backdrop" role="presentation" onMouseDown={() => setIsMemoOpen(false)}>
+          <section
+            className="memo-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="memo-dialog-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="memo-dialog-header">
+              <div>
+                <h1 id="memo-dialog-title">買い物メモ</h1>
+              </div>
+              <button type="button" className="memo-close-button" onClick={() => setIsMemoOpen(false)} aria-label="メモを閉じる">
+                <FontAwesomeIcon icon={faXmark} />
+              </button>
+            </div>
+            <textarea
+              className="memo-textarea"
+              value={shoppingMemo}
+              onChange={(event) => setShoppingMemo(event.target.value)}
+              autoFocus
+            />
+            <button type="button" className="memo-done-button" onClick={() => setIsMemoOpen(false)}>
+              閉じる
+            </button>
+          </section>
+        </div>
+      ) : null}
     </main>
   )
 }

@@ -1,5 +1,7 @@
 import { DndContext, DragOverlay, closestCorners } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable'
+import { faXmark } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useState, useEffect, useRef } from 'react'
 import { BoardColumnSection } from './components/BoardColumnSection'
 import { ShoppingBoard } from './components/ShoppingBoard'
@@ -96,7 +98,7 @@ function ItemSearchField({ className, value, onChange, onClear }: ItemSearchFiel
           onClick={onClear}
           aria-label="検索をクリア"
         >
-          ×
+          <FontAwesomeIcon icon={faXmark} />
         </button>
       ) : null}
     </label>

@@ -1,7 +1,7 @@
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown, faChevronUp } from '@fortawesome/free-solid-svg-icons'
+import { faArrowDown, faArrowUp, faBars, faChevronDown, faChevronUp, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { KeyboardEvent } from 'react'
 import type { BoardColumn, CheckedItems } from '../types/board'
 import { SortableItemCard } from './SortableItemCard'
@@ -103,7 +103,7 @@ export function BoardColumnSection({
             {...attributes}
             {...listeners}
           >
-            ☰
+            <FontAwesomeIcon icon={faBars} />
           </button>
           <div className="column-move-buttons">
             <button
@@ -115,7 +115,7 @@ export function BoardColumnSection({
               }}
               aria-label="上へ移動"
             >
-              ▲
+              <FontAwesomeIcon icon={faArrowUp} />
             </button>
             <button
               type="button"
@@ -126,7 +126,7 @@ export function BoardColumnSection({
               }}
               aria-label="下へ移動"
             >
-              ▼
+              <FontAwesomeIcon icon={faArrowDown} />
             </button>
           </div>
           {isEditingTitle ? (
@@ -178,7 +178,7 @@ export function BoardColumnSection({
             }}
             aria-label={`${column.title}を削除`}
           >
-            ×
+            <FontAwesomeIcon icon={faXmark} />
           </button>
         </div>
       </header>
@@ -252,7 +252,7 @@ export function BoardColumnSection({
             className="open-add-card-button"
             onClick={() => onStartAddCard(column.id)}
           >
-            ＋ カード追加
+            <FontAwesomeIcon icon={faPlus} /> カード追加
           </button>
         )}
       </div>

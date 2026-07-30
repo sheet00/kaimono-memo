@@ -1,5 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { faGripVertical, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { KeyboardEvent } from 'react'
 import type { BoardItem } from '../types/board'
 
@@ -70,7 +72,7 @@ export function SortableItemCard({
           {...attributes}
           {...listeners}
         >
-          ⋮⋮
+          <FontAwesomeIcon icon={faGripVertical} />
         </button>
       ) : null}
       <button
@@ -82,8 +84,8 @@ export function SortableItemCard({
           onStartEditCard(columnId, item.id, item.name)
         }}
         aria-label={`${item.name}を編集`}
-      >
-        ✎
+        >
+        <FontAwesomeIcon icon={faPenToSquare} />
       </button>
       {isEditing ? (
         <div className="item-edit-form">

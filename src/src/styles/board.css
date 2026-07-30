@@ -19,6 +19,10 @@
   margin-left: auto;
 }
 
+.import-input {
+  display: none;
+}
+
 .board-toolbar-nav {
   display: flex;
   gap: 10px;
@@ -692,4 +696,3 @@
     opacity: 1;
   }
 }
-

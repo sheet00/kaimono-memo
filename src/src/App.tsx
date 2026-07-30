@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, closestCorners } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { BoardColumnSection } from './components/BoardColumnSection'
 import { ShoppingBoard } from './components/ShoppingBoard'
 import { useListBoard } from './hooks/useListBoard'
@@ -9,6 +9,55 @@ import './styles/board.css'
 import type { BasketItems, CheckedItems, PageMode, BoardColumn } from './types/board'
 
 const API_BASE = import.meta.env.DEV ? 'http://localhost:8787' : ''
+
+type ImportedAppState = {
+  lists: BoardColumn[]
+  checkedItems: CheckedItems
+  basketItems: BasketItems
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const readMarkedItems = (value: unknown): Record<string, true> | null => {
+  if (!isRecord(value)) return null
+
+  const markedItems: Record<string, true> = {}
+  for (const [key, isMarked] of Object.entries(value)) {
+    if (isMarked !== true) return null
+    markedItems[key] = true
+  }
+  return markedItems
+}
+
+const parseImportedAppState = (value: unknown): ImportedAppState | null => {
+  if (!isRecord(value) || !Array.isArray(value.lists)) return null
+
+  const lists: BoardColumn[] = []
+  const itemIds = new Set<string>()
+
+  for (const list of value.lists) {
+    if (!isRecord(list) || typeof list.id !== 'string' || typeof list.title !== 'string' || !Array.isArray(list.items)) {
+      return null
+    }
+
+    const items: BoardColumn['items'] = []
+    for (const item of list.items) {
+      if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string' || itemIds.has(item.id)) {
+        return null
+      }
+      itemIds.add(item.id)
+      items.push({ id: item.id, name: item.name })
+    }
+    lists.push({ id: list.id, title: list.title, items })
+  }
+
+  const checkedItems = readMarkedItems(value.checkedItems)
+  const basketItems = readMarkedItems(value.basketItems)
+  if (!checkedItems || !basketItems) return null
+
+  return { lists, checkedItems, basketItems }
+}
 
 const listKey = (() => {
   const params = new URLSearchParams(window.location.search)
@@ -28,6 +77,7 @@ function App() {
   const [checkedItems, setCheckedItems] = useState<CheckedItems>({})
   const [basketItems, setBasketItems] = useState<BasketItems>({})
   const [isLoaded, setIsLoaded] = useState(false)
+  const importInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const loadAppState = async () => {
@@ -40,37 +90,39 @@ function App() {
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`)
         }
-        const data = await response.json()
-
-        const rawLists = data.lists ?? []
-        const rawChecked = data.checkedItems ?? {}
-        const rawBasket = data.basketItems ?? {}
+        const data: unknown = await response.json()
+        const rawData = isRecord(data) ? data : {}
+        const rawLists = Array.isArray(rawData.lists) ? rawData.lists : []
+        const rawChecked = isRecord(rawData.checkedItems) ? rawData.checkedItems : {}
+        const rawBasket = isRecord(rawData.basketItems) ? rawData.basketItems : {}
 
         const itemKeyToUuidMap = new Map<string, string>()
 
-        const migratedLists = rawLists.map((col: any) => {
-          if (!col) return null
-          const items = (col.items ?? [])
-            .map((item: any) => {
-              if (!item) return null
-              if (typeof item === 'string') {
-                const uuid = crypto.randomUUID()
-                const oldKey = `${col.id}::${item}`
-                itemKeyToUuidMap.set(oldKey, uuid)
-                return { id: uuid, name: item }
-              }
-              if (typeof item === 'object' && item.id && item.name) {
-                return { id: String(item.id), name: String(item.name) }
-              }
-              return { id: crypto.randomUUID(), name: String(item) }
-            })
-            .filter(Boolean)
-          return {
-            id: col.id || `list-${Date.now()}`,
-            title: col.title || '無題のリスト',
-            items
-          }
-        }).filter(Boolean)
+        const migratedLists: BoardColumn[] = rawLists.flatMap((column) => {
+          if (!isRecord(column)) return []
+
+          const columnId = typeof column.id === 'string' && column.id ? column.id : `list-${Date.now()}`
+          const rawItems = Array.isArray(column.items) ? column.items : []
+          const items = rawItems.flatMap((item): BoardColumn['items'] => {
+            if (!item) return []
+            if (typeof item === 'string') {
+              const uuid = crypto.randomUUID()
+              const oldKey = `${columnId}::${item}`
+              itemKeyToUuidMap.set(oldKey, uuid)
+              return [{ id: uuid, name: item }]
+            }
+            if (isRecord(item) && item.id && item.name) {
+              return [{ id: String(item.id), name: String(item.name) }]
+            }
+            return [{ id: crypto.randomUUID(), name: String(item) }]
+          })
+
+          return [{
+            id: columnId,
+            title: typeof column.title === 'string' && column.title ? column.title : '無題のリスト',
+            items,
+          }]
+        })
 
         const migratedCheckedItems: Record<string, true> = {}
         const migratedBasketItems: Record<string, true> = {}
@@ -201,6 +253,29 @@ function App() {
     URL.revokeObjectURL(url)
   }
 
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    try {
+      const importedData = parseImportedAppState(JSON.parse(await file.text()))
+      if (!importedData) {
+        window.alert('買い物メモのバックアップファイルとして読み込めませんでした。')
+        return
+      }
+
+      const shouldReplace = window.confirm('現在のリストは、インポートするデータに置き換わります。続けますか？')
+      if (!shouldReplace) return
+
+      setColumns(importedData.lists)
+      setCheckedItems(importedData.checkedItems)
+      setBasketItems(importedData.basketItems)
+    } catch {
+      window.alert('JSONファイルを読み込めませんでした。ファイルの内容を確認してください。')
+    }
+  }
+
   if (!isLoaded) {
     return (
       <div className="loading-screen">
@@ -235,6 +310,20 @@ function App() {
           onClick={handleExport}
         >
           エクスポート
+        </button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="import-input"
+          onChange={handleImport}
+        />
+        <button
+          type="button"
+          className="top-nav-button"
+          onClick={() => importInputRef.current?.click()}
+        >
+          インポート
         </button>
         <button
           type="button"

@@ -29,6 +29,58 @@
   flex-wrap: wrap;
 }
 
+.item-search {
+  position: relative;
+  display: flex;
+  width: min(18rem, 100%);
+  margin: 0;
+}
+
+.item-search-mobile {
+  display: none;
+}
+
+.item-search input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(162, 75, 45, 0.24);
+  border-radius: 12px;
+  padding: 0.8rem 2.75rem 0.8rem 0.9rem;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--text-strong);
+  font: inherit;
+  box-shadow: var(--shadow-card);
+}
+
+.item-search-clear-button {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.item-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(32rem, 100%);
+}
+
+.item-search-empty {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
 .health-check-panel {
   display: flex;
   align-items: center;
@@ -595,6 +647,16 @@
     flex-wrap: nowrap;
     flex-shrink: 0;
     gap: 8px;
+  }
+
+  .item-search-desktop {
+    display: none;
+  }
+
+  .item-search-mobile {
+    display: flex;
+    width: 100%;
+    margin-bottom: 14px;
   }
 
   .export-button {

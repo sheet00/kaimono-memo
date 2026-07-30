@@ -15,6 +15,7 @@ type SortableItemCardProps = {
   onCommitEditCard: (columnId: string, itemId: string) => void
   onCancelEditCard: () => void
   onDeleteCard: (columnId: string, itemId: string) => void
+  isDraggable?: boolean
 }
 
 export function SortableItemCard({
@@ -29,6 +30,7 @@ export function SortableItemCard({
   onCommitEditCard,
   onCancelEditCard,
   onDeleteCard,
+  isDraggable = true,
 }: SortableItemCardProps) {
   const {
     attributes,
@@ -53,22 +55,24 @@ export function SortableItemCard({
 
   return (
     <article
-      ref={setNodeRef}
-      style={style}
+      ref={isDraggable ? setNodeRef : undefined}
+      style={isDraggable ? style : undefined}
       className={`item-card ${isDragging ? 'is-dragging' : ''} ${
         checked ? 'is-checked' : ''
       }`}
     >
-      <button
-        type="button"
-        className="item-drag-handle"
-        aria-label={`${item.name}を並べ替え`}
-        onPointerDown={(event) => event.stopPropagation()}
-        {...attributes}
-        {...listeners}
-      >
-        ⋮⋮
-      </button>
+      {isDraggable ? (
+        <button
+          type="button"
+          className="item-drag-handle"
+          aria-label={`${item.name}を並べ替え`}
+          onPointerDown={(event) => event.stopPropagation()}
+          {...attributes}
+          {...listeners}
+        >
+          ⋮⋮
+        </button>
+      ) : null}
       <button
         type="button"
         className="item-edit-button"

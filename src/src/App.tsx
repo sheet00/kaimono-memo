@@ -3,6 +3,7 @@ import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortabl
 import { useState, useEffect, useRef } from 'react'
 import { BoardColumnSection } from './components/BoardColumnSection'
 import { ShoppingBoard } from './components/ShoppingBoard'
+import { SortableItemCard } from './components/SortableItemCard'
 import { useListBoard } from './hooks/useListBoard'
 import { useShoppingBoard } from './hooks/useShoppingBoard'
 import './styles/board.css'
@@ -71,12 +72,44 @@ const listKey = (() => {
   return key
 })()
 
+type ItemSearchFieldProps = {
+  className: string
+  value: string
+  onChange: (value: string) => void
+  onClear: () => void
+}
+
+function ItemSearchField({ className, value, onChange, onClear }: ItemSearchFieldProps) {
+  return (
+    <label className={`item-search ${className}`}>
+      <input
+        type="search"
+        aria-label="品目を検索"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="品目を検索"
+      />
+      {value ? (
+        <button
+          type="button"
+          className="item-search-clear-button"
+          onClick={onClear}
+          aria-label="検索をクリア"
+        >
+          ×
+        </button>
+      ) : null}
+    </label>
+  )
+}
+
 function App() {
   const [columns, setColumns] = useState<BoardColumn[]>([])
   const [pageMode, setPageMode] = useState<PageMode>('lists')
   const [checkedItems, setCheckedItems] = useState<CheckedItems>({})
   const [basketItems, setBasketItems] = useState<BasketItems>({})
   const [isLoaded, setIsLoaded] = useState(false)
+  const [itemSearchQuery, setItemSearchQuery] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -210,6 +243,15 @@ function App() {
     setBasketItems,
   })
 
+  const normalizedItemSearchQuery = itemSearchQuery.trim().toLocaleLowerCase('ja-JP')
+  const itemSearchResults = normalizedItemSearchQuery
+    ? columns.flatMap((column) =>
+      column.items
+        .filter((item) => item.name.toLocaleLowerCase('ja-JP').includes(normalizedItemSearchQuery))
+        .map((item) => ({ ...item, columnId: column.id })),
+    )
+    : []
+
   const activeItemName = (() => {
     if (!listBoard.activeItemId) return null
     for (const col of columns) {
@@ -304,6 +346,14 @@ function App() {
             買い物リスト
           </button>
         </div>
+        {pageMode === 'lists' ? (
+          <ItemSearchField
+            className="item-search-desktop"
+            value={itemSearchQuery}
+            onChange={setItemSearchQuery}
+            onClear={() => setItemSearchQuery('')}
+          />
+        ) : null}
         <button
           type="button"
           className="top-nav-button export-button"
@@ -337,6 +387,38 @@ function App() {
       </div>
 
        {pageMode === 'lists' ? (
+        <>
+          <ItemSearchField
+            className="item-search-mobile"
+            value={itemSearchQuery}
+            onChange={setItemSearchQuery}
+            onClear={() => setItemSearchQuery('')}
+          />
+          {normalizedItemSearchQuery ? (
+            <section className="item-search-results" aria-label="品目の検索結果">
+              {itemSearchResults.length === 0 ? (
+                <p className="item-search-empty">該当する品目はありません。</p>
+              ) : (
+                itemSearchResults.map((item) => (
+                  <SortableItemCard
+                    key={item.id}
+                    columnId={item.columnId}
+                    item={item}
+                    checked={Boolean(checkedItems[item.id])}
+                    isEditing={listBoard.editingCardKey === item.id}
+                    editingValue={listBoard.editingCardValue}
+                    onToggleChecked={shoppingBoard.toggleChecked}
+                    onStartEditCard={listBoard.startEditCard}
+                    onEditingCardValueChange={listBoard.setEditingCardValue}
+                    onCommitEditCard={listBoard.commitEditCard}
+                    onCancelEditCard={listBoard.cancelEditCard}
+                    onDeleteCard={listBoard.deleteCard}
+                    isDraggable={false}
+                  />
+                ))
+              )}
+            </section>
+          ) : (
         <DndContext
           sensors={listBoard.sensors}
           collisionDetection={closestCorners}
@@ -445,6 +527,8 @@ function App() {
             ) : null}
           </DragOverlay>
         </DndContext>
+          )}
+        </>
       ) : (
         <ShoppingBoard
           shoppingItems={shoppingBoard.shoppingItems}

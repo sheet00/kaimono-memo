@@ -110,6 +110,7 @@ function App() {
   const [basketItems, setBasketItems] = useState<BasketItems>({})
   const [isLoaded, setIsLoaded] = useState(false)
   const [itemSearchQuery, setItemSearchQuery] = useState('')
+  const [expandedMobileColumnId, setExpandedMobileColumnId] = useState<string | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -183,6 +184,7 @@ function App() {
         })
 
         setColumns(migratedLists)
+        setExpandedMobileColumnId(migratedLists[0]?.id ?? null)
         setCheckedItems(migratedCheckedItems)
         setBasketItems(migratedBasketItems)
         setIsLoaded(true)
@@ -460,6 +462,10 @@ function App() {
                 onCommitEditCard={listBoard.commitEditCard}
                 onCancelEditCard={listBoard.cancelEditCard}
                 onDeleteCard={listBoard.deleteCard}
+                isMobileExpanded={expandedMobileColumnId === column.id}
+                onToggleMobileExpanded={(columnId) => {
+                  setExpandedMobileColumnId((current) => current === columnId ? null : columnId)
+                }}
               />
             ))}
             <section className="add-list-column">

@@ -1,5 +1,7 @@
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faChevronDown, faChevronUp } from '@fortawesome/free-solid-svg-icons'
 import type { KeyboardEvent } from 'react'
 import type { BoardColumn, CheckedItems } from '../types/board'
 import { SortableItemCard } from './SortableItemCard'
@@ -30,6 +32,8 @@ type BoardColumnSectionProps = {
   onCommitEditCard: (columnId: string, itemId: string) => void
   onCancelEditCard: () => void
   onDeleteCard: (columnId: string, itemId: string) => void
+  isMobileExpanded: boolean
+  onToggleMobileExpanded: (columnId: string) => void
 }
 
 export function BoardColumnSection({
@@ -58,6 +62,8 @@ export function BoardColumnSection({
   onCommitEditCard,
   onCancelEditCard,
   onDeleteCard,
+  isMobileExpanded,
+  onToggleMobileExpanded,
 }: BoardColumnSectionProps) {
   const {
     attributes,
@@ -80,11 +86,13 @@ export function BoardColumnSection({
     opacity: isDragging ? 0.4 : undefined,
   }
 
+  const isMobileCollapsible = (column.items || []).length >= 5
+
   return (
     <section
       ref={setNodeRef}
       style={style}
-      className={`board-column ${isOver ? 'is-drop-target' : ''}`}
+      className={`board-column ${isOver ? 'is-drop-target' : ''} ${isMobileCollapsible && !isMobileExpanded ? 'is-mobile-collapsed' : ''}`}
     >
       <header className="column-header">
         <div className="column-title-row">
@@ -149,6 +157,18 @@ export function BoardColumnSection({
             </button>
           )}
 
+          {isMobileCollapsible ? (
+            <button
+              type="button"
+              className="mobile-items-toggle"
+              onClick={() => onToggleMobileExpanded(column.id)}
+              aria-label={`${column.title}を${isMobileExpanded ? '折りたたむ' : '展開する'}`}
+              aria-expanded={isMobileExpanded}
+            >
+              <FontAwesomeIcon icon={isMobileExpanded ? faChevronUp : faChevronDown} />
+            </button>
+          ) : null}
+
           <button
             type="button"
             className="column-delete-button"
@@ -167,7 +187,7 @@ export function BoardColumnSection({
         items={(column.items || []).map(item => item.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="column-cards">
+        <div className={`column-cards ${isMobileCollapsible && !isMobileExpanded ? 'is-mobile-collapsed' : ''}`}>
           {(column.items || []).map((item) => (
             <SortableItemCard
               key={item.id}

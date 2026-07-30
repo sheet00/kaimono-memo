@@ -309,6 +309,10 @@
   min-height: 3.5rem;
 }
 
+.mobile-items-toggle {
+  display: none;
+}
+
 .item-card {
   position: relative;
   background: var(--card-bg);
@@ -706,6 +710,31 @@
 
   .column-move-button:active {
     background: rgba(162, 75, 45, 0.2);
+  }
+
+  .column-cards.is-mobile-collapsed {
+    display: none;
+  }
+
+  .board-column.is-mobile-collapsed .add-card-area {
+    display: none;
+  }
+
+  .mobile-items-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 0;
+    background: rgba(162, 75, 45, 0.08);
+    color: #a24b2d;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
   }
 }
 

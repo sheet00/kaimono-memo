@@ -190,11 +190,41 @@
   outline-offset: 2px;
 }
 
-.memo-done-button {
-  align-self: flex-end;
-  border: 0;
+.memo-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memo-clear-button {
+  border: 1px solid rgba(177, 77, 63, 0.35);
   border-radius: 12px;
   padding: 0.7rem 1rem;
+  background: rgba(177, 77, 63, 0.08);
+  color: #b14d3f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.memo-clear-button:hover:not(:disabled) {
+  background: rgba(177, 77, 63, 0.16);
+  border-color: rgba(177, 77, 63, 0.5);
+}
+
+.memo-clear-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: rgba(177, 77, 63, 0.15);
+  background: rgba(177, 77, 63, 0.04);
+}
+
+.memo-done-button {
+  border: 0;
+  border-radius: 12px;
+  padding: 0.7rem 1.2rem;
   background: #5c7a58;
   color: #f8fff3;
   font: inherit;

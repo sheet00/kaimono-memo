@@ -590,9 +590,19 @@ function App() {
               onChange={(event) => setShoppingMemo(event.target.value)}
               autoFocus
             />
-            <button type="button" className="memo-done-button" onClick={() => setIsMemoOpen(false)}>
-              閉じる
-            </button>
+            <div className="memo-dialog-actions">
+              <button
+                type="button"
+                className="memo-clear-button"
+                onClick={() => setShoppingMemo('')}
+                disabled={!shoppingMemo}
+              >
+                クリア
+              </button>
+              <button type="button" className="memo-done-button" onClick={() => setIsMemoOpen(false)}>
+                閉じる
+              </button>
+            </div>
           </section>
         </div>
       ) : null}

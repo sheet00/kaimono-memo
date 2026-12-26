@@ -31,6 +31,18 @@ export default defineConfig({
 				name: "kaimono-memo-db",
 				id: "b9f133f2-fec1-4a94-af18-58b8da815d1c",
 			}),
+			AI: bindings.ai({
+				dev: {
+					remote: true,
+				},
+			}),
+			CHAT_LIMIT: bindings.rateLimit({
+				namespace: "1001",
+				simple: {
+					limit: 12,
+					period: 60,
+				},
+			}),
 			ASSETS: bindings.assets(),
 		},
 	},

@@ -1,3 +1,4 @@
+import { chatRoute } from './routes/chat'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { appStateRoute } from './routes/app-state'
@@ -9,6 +10,7 @@ const app = new Hono<WorkerEnv>()
 
 app.use('/api/*', cors({ origin: DEV_ORIGIN }))
 app.route('/api', healthRoute)
+app.route('/api', chatRoute)
 app.route('/api', appStateRoute)
 
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw))

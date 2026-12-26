@@ -9,7 +9,7 @@ export type BoardColumn = {
   items: BoardItem[]
 }
 
-export type PageMode = 'lists' | 'shopping'
+export type PageMode = 'lists' | 'shopping' | 'chat'
 export type CheckedItems = Record<string, true>
 export type BasketItems = Record<string, true>
 

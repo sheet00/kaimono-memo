@@ -1,3 +1,4 @@
+import { ShoppingChat } from './components/ShoppingChat'
 import { DndContext, DragOverlay, closestCorners } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
@@ -209,40 +210,28 @@ function App() {
   }, [])
 
 
+  const saveQueue = useRef(Promise.resolve())
+  const [saving, setSaving] = useState('')
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
     if (!isLoaded) return
-
-    const saveAppState = async () => {
-      try {
-        const response = await fetch(`${API_BASE}/api/app-state`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-list-key': listKey,
-          },
-          body: JSON.stringify({
-            lists: columns.map((col) => ({
-              id: col.id,
-              title: col.title,
-              items: col.items,
-            })),
-            checkedItems,
-            basketItems,
-            shoppingMemo,
-          }),
-        })
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`)
-        }
-      } catch (error) {
-        console.error('Failed to save app state:', error)
-      }
-    }
-
-    saveAppState()
-  }, [columns, checkedItems, basketItems, shoppingMemo, isLoaded])
-
-
+    let current = true
+    const body = JSON.stringify({ lists: columns, checkedItems, basketItems, shoppingMemo })
+    // Serialize full snapshots so an older write cannot overwrite a newer one.
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (current) setSaving('saving')
+      const response = await fetch(`${API_BASE}/api/app-state`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-list-key': listKey },
+        body, signal: AbortSignal.timeout(15000),
+      })
+      if (!response.ok) throw Error(`Save failed: HTTP ${response.status}`)
+      if (current) setSaving('')
+    }).catch(error => {
+      console.error('[app-state] save failed', error)
+      if (current) setSaving('failed')
+    })
+    return () => { current = false }
+  }, [columns, checkedItems, basketItems, shoppingMemo, isLoaded, retry])
 
   const listBoard = useListBoard({
     columns,
@@ -345,7 +334,7 @@ function App() {
   }
 
   return (
-    <main className="board-page">
+    <main className={pageMode === 'chat' ? 'board-page chat-page' : 'board-page'}>
       <div className="board-toolbar">
         <div className="board-toolbar-nav">
           <button
@@ -362,6 +351,8 @@ function App() {
         >
           買い物リスト
         </button>
+        <button type="button" className={`top-nav-button ${pageMode === 'chat' ? 'is-active' : ''}`}
+          onClick={() => setPageMode('chat')}>チャット</button>
         <button
           type="button"
           className="top-nav-button memo-button"
@@ -558,7 +549,7 @@ function App() {
         </DndContext>
           )}
         </>
-      ) : (
+      ) : pageMode === 'shopping' ? (
         <ShoppingBoard
           shoppingItems={shoppingBoard.shoppingItems}
           basketItems={shoppingBoard.basketListItems}
@@ -566,7 +557,14 @@ function App() {
           onMoveBackToShopping={shoppingBoard.moveBackToShopping}
           onCompleteShopping={shoppingBoard.completeShopping}
         />
-      )}
+      ) : null}
+      <ShoppingChat visible={pageMode === 'chat'} endpoint={`${API_BASE}/api/chat`}
+        board={{ lists: columns, checkedItems, basketItems }}
+        saving={saving} retry={() => setRetry(value => value + 1)}
+        apply={next => {
+          setColumns(next.lists)
+          setCheckedItems(next.checkedItems)
+        }} />
       {isMemoOpen ? (
         <div className="memo-dialog-backdrop" role="presentation" onMouseDown={() => setIsMemoOpen(false)}>
           <section

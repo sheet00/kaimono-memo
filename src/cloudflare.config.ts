@@ -27,6 +27,7 @@ export default defineConfig({
 			],
 		},
 		env: {
+			AI_MODEL: bindings.text(process.env.AI_MODEL?.trim() || "@cf/qwen/qwen3.8-27b"),
 			DB: bindings.d1({
 				name: "kaimono-memo-db",
 				id: "b9f133f2-fec1-4a94-af18-58b8da815d1c",

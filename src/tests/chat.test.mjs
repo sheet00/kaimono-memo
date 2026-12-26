@@ -1,7 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execute, history } from '../src/chat.ts'
-import { chatRoute } from '../worker/routes/chat.ts'
+import { registerHooks } from 'node:module'
+import { readFileSync } from 'node:fs'
+
+// Node's test runner doesn't apply Vite's ?raw transform.
+const loader = registerHooks({
+  load(url, context, nextLoad) {
+    if (!url.endsWith('.md?raw')) return nextLoad(url, context)
+    const text = readFileSync(new URL(url), 'utf8')
+    return { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text)}` }
+  },
+})
+const { chatRoute } = await import('../worker/routes/chat.ts')
+loader.deregister()
 
 const board = {
   lists: [{ id: 'food', title: '食品', items: [{ id: 'milk', name: '牛乳' }, { id: 'bread', name: 'パン' }] }],
@@ -38,41 +50,44 @@ test('不正な呼び出しの混在時は一切変更しない', () => {
   assert.deepEqual(board.checkedItems, {})
 })
 
-test('WorkerはToolのみの応答に回答を補い、今回の操作だけを返す', async () => {
-  const AI = { run: async (_, input) => input.tools ? {
+test('ToolのみならAIに回答を求め、返された文面をそのまま使う', async t => {
+  const AI = { run: t.mock.fn(async (_, input) => input.tools ? {
     choices: [{ message: { tool_calls: [{ function: { name: 'check_card', arguments: '{"itemId":"milk"}' } }] } }],
-  } : { response: '牛乳をチェックします。' } }
+  } : { response: '牛乳にチェックを入れますね。' }) }
   const response = await chatRoute.request('http://localhost/chat', {
     method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳をチェック') }),
   }, { AI })
   const data = await response.json()
-  assert.equal(data.reply, '牛乳をチェックします。')
+  assert.equal(AI.run.mock.callCount(), 2)
+  const followUp = AI.run.mock.calls[1].arguments[1]
+  assert.equal(followUp.tools, undefined)
+  for (const call of AI.run.mock.calls) assert.equal(call.arguments[1].max_tokens, 2048)
+  assert.deepEqual(JSON.parse(followUp.messages[1].content).plannedTools, [
+    { operation: 'check_card', name: '牛乳', alreadySelected: false, check: true },
+  ])
+  assert.equal(data.reply, '牛乳にチェックを入れますね。')
   assert.equal(data.toolCalls[0].arguments.itemId, 'milk')
 })
 
-test('牛乳とパンの指示でAIが食パンだけを返しても両方の状態を表示する', async () => {
-  const lists = [{ ...board.lists[0], items: [board.lists[0].items[0], { id: 'bread', name: '食パン' }] }]
-  const AI = { run: async () => ({ response: '食パンのカードを確認します', tool_calls: [check('bread')] }) }
-  for (const checkedItems of [{}, { milk: true }]) {
-    const state = { ...board, lists, checkedItems }
-    const response = await chatRoute.request('http://localhost/chat', {
-      method: 'POST', body: JSON.stringify({ ...state, messages: history([], '牛乳とパンをチェックしてよ') }),
-    }, { AI })
-    const { results, checkedItems: next } = execute(state, await response.json())
-    assert.deepEqual(next, { milk: true, bread: true })
-    assert.deepEqual(results.map(r => r.name), ['牛乳', '食パン'])
-    assert.equal(results[0].status, checkedItems.milk ? 'unchanged' : 'applied')
-  }
+test('モデルが1品だけ選んでもアプリ側で操作や聞き返しを補わない', async t => {
+  const AI = { run: t.mock.fn(async () => ({ response: '牛乳に印をつけます。', tool_calls: [check('milk')] })) }
+  const response = await chatRoute.request('http://localhost/chat', {
+    method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳とパンをチェックして') }),
+  }, { AI })
+  const data = await response.json()
+  assert.equal(AI.run.mock.callCount(), 1)
+  assert.equal(data.reply, '牛乳に印をつけます。')
+  assert.deepEqual(data.toolCalls.map(call => call.arguments.itemId), ['milk'])
 })
 
-test('複数指定で未解決の品がある場合は一部だけチェックしない', async () => {
-  const AI = { run: async () => ({ response: '牛乳をチェックします', tool_calls: [check('milk')] }) }
+test('再推論でも本文が空なら回答を捏造せず最初のToolだけを残す', async () => {
+  const AI = { run: async (_, input) => ({ tool_calls: [check(input.tools ? 'milk' : 'bread')] }) }
   const response = await chatRoute.request('http://localhost/chat', {
-    method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳と洗剤をチェックして') }),
+    method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳をチェックして') }),
   }, { AI })
-  const result = await response.json()
-  assert.deepEqual(result.toolCalls, [])
-  assert.match(result.reply, /洗剤/)
+  const data = await response.json()
+  assert.equal(data.reply, '')
+  assert.deepEqual(execute(board, data).checkedItems, { milk: true })
 })
 
 test('AI例外をリクエストIDとスタック付きで記録し、トークンを伏せる', async t => {
@@ -94,8 +109,7 @@ test('AI例外をリクエストIDとスタック付きで記録し、トーク�
 
 test('ローカルの会話・Tool・生成回答・最終応答を同じIDで記録する', async t => {
   const log = t.mock.method(console, 'info', () => {})
-  const AI = { run: async (_, input) => input.tools
-    ? { tool_calls: [check('milk')] } : { response: '牛乳をチェックします。' } }
+  const AI = { run: async (_, input) => input.tools ? { tool_calls: [check('milk')] } : { response: '牛乳をチェックします。' } }
   const response = await chatRoute.request('http://localhost/chat?requestId=123-456', {
     method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳をチェック test-secret') }),
   }, { AI, LOCAL_AI_TOKEN: 'test-secret' })
@@ -104,7 +118,7 @@ test('ローカルの会話・Tool・生成回答・最終応答を同じIDで�
   for (const [event, value] of [
     ['conversation', '牛乳をチェック [redacted]'],
     ['inference response', 'check_card'],
-    ['generated reply', '牛乳をチェックします。'],
+    ['reply inference response', '牛乳をチェックします。'],
     ['response', result.toolCalls[0].callId],
   ]) {
     const [, json] = entries.find(([label]) => label === '[chat] ' + event)
@@ -112,4 +126,30 @@ test('ローカルの会話・Tool・生成回答・最終応答を同じIDで�
     assert.ok(json.includes(value))
     assert.doesNotMatch(json, /test-secret|パン/)
   }
+})
+
+test('AI_MODELを推論に使い、空なら既定のモデルに戻す', async t => {
+  for (const AI_MODEL of ['@cf/test/example', '']) {
+    const AI = { run: t.mock.fn(async () => ({ response: 'こんにちは' })) }
+    const response = await chatRoute.request('http://localhost/chat', {
+      method: 'POST', body: JSON.stringify({ ...board, messages: history([], 'こんにちは') }),
+    }, { AI, AI_MODEL })
+    assert.equal(response.status, 200)
+    assert.equal(AI.run.mock.calls[0].arguments[0], AI_MODEL || '@cf/qwen/qwen3.8-27b')
+  }
+})
+
+test('Gemmaの連結されたチェック引数を分離し、不正な末尾は全体を拒否する', async t => {
+  t.mock.method(console, 'error', () => {})
+  const request = raw => chatRoute.request('http://localhost/chat', {
+    method: 'POST', body: JSON.stringify({ ...board, messages: history([], '牛乳とパンをチェックして') }),
+  }, {
+    AI_MODEL: '@cf/google/gemma-4-26b-a4b-it',
+    AI: { run: async () => ({ response: '確認します', tool_calls: [{ name: 'check_card', arguments: raw }] }) },
+  })
+  const args = '{"itemId": "milk"}{"itemId": "bread"}'
+  const reply = await (await request(args)).json()
+  assert.deepEqual(execute(board, reply).checkedItems, { milk: true, bread: true })
+  assert.equal((await request(args + 'invalid')).status, 502)
+  assert.equal((await request(args + '{"itemId":"unknown"}')).status, 502)
 })

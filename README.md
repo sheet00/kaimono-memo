@@ -43,6 +43,23 @@ bash scripts/start-worker.sh
 
 ---
 
+### チャットのモデル設定
+
+ローカルではリポジトリ直下の `.env.local` に次の行を設定し、Workerを再起動します。シェルで設定した `AI_MODEL` が優先されます。ツール呼び出しに対応したモデルを選んでください。
+
+```dotenv
+AI_MODEL=@cf/qwen/qwen3.8-27b
+```
+
+- Cloudflare CLI（cf）では `src/cloudflare.config.ts` がビルド時に `AI_MODEL` を読み込みます。未設定なら上記のモデルを使います。
+- Wranglerでは `src/wrangler.prebuilt.jsonc` の `vars.AI_MODEL` を設定します。ViteでMarkdownを取り込むため、先にビルドしてください。
+
+```bash
+cd src
+npm run build
+npx wrangler deploy --dry-run --config wrangler.prebuilt.jsonc
+```
+
 ## 🗄 データベース（D1）の操作
 
 ローカル D1 は移行前と同じ `src/.wrangler/state` に保存します。Worker を停止してから、必要な SQL を Miniflare で適用します。

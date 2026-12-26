@@ -21,8 +21,8 @@ const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase(
 
 // Validate the whole batch before committing anything to React.
 export function execute(board: Board, response: Reply) {
-  if (typeof response.reply !== 'string' || !response.reply.trim() ||
-      !Array.isArray(response.toolCalls) || response.toolCalls.length > 50) throw Error('Invalid reply')
+  if (typeof response.reply !== 'string' || !Array.isArray(response.toolCalls) ||
+      (!response.reply.trim() && !response.toolCalls.length) || response.toolCalls.length > 50) throw Error('Invalid reply')
   let lists = board.lists
   const checkedItems = { ...board.checkedItems }
   const items = lists.flatMap(list => list.items)

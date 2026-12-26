@@ -32,5 +32,10 @@ else
   unset LOCAL_AI_TOKEN LOCAL_AI_ACCOUNT
 fi
 
-docker compose exec -e LOCAL_AI_TOKEN -e LOCAL_AI_ACCOUNT app \
+if [ -z "${AI_MODEL:-}" ] && [ -f .env.local ]; then
+  AI_MODEL=$(sed -n 's/^AI_MODEL=//p' .env.local | tail -n 1)
+  export AI_MODEL
+fi
+
+docker compose exec -e AI_MODEL -e LOCAL_AI_TOKEN -e LOCAL_AI_ACCOUNT app \
   npx cf dev --mode worker -- --host 0.0.0.0 --port 8787 --strictPort

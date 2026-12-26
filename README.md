@@ -59,7 +59,9 @@ docker compose exec -T app npm run db:local -- d1/seed.sql
 
 ## 🌐 本番へのデプロイ
 
-Cloudflare の GitHub 連携では、ルートを `src/`、ビルドコマンドを `npm run build`、デプロイコマンドを `npm run deploy` に設定します。既存の連携でもコマンドを確認してください。
+Cloudflare の GitHub 連携では、ルートを `src/`、ビルドコマンドを `npm run build`、デプロイコマンドを `npm run deploy` に設定します。既存の連携でデプロイ時に `npx wrangler deploy` が実行される場合は、ダッシュボードの Settings → Build で変更してください。
+
+既存の本番連携の両コマンドは、リポジトリのルートから `bash scripts/configure-builds.sh` でも更新できます。事前に `src/` で `npm ci` を実行し、環境変数 `CLOUDFLARE_ACCOUNT_ID` と `CLOUDFLARE_API_TOKEN`（Worker 一覧の読み取りと Builds の編集権限）を設定してください。変更後に失敗したビルドを再実行します。
 
 手動でデプロイする場合は、認証済みの環境で以下を実行します。
 

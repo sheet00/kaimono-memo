@@ -27,6 +27,7 @@
 ### 1. フロントエンドの起動
 
 ```bash
+docker compose run --rm app npm ci
 docker compose up -d
 ```
 
@@ -38,27 +39,34 @@ docker compose up -d
 bash scripts/start-worker.sh
 ```
 
-これにより、コンテナ内で `wrangler dev` が立ち上がり、API が `http://localhost:8787` で起動します。
+これにより、コンテナ内で `cf dev --mode worker` が立ち上がり、API が `http://localhost:8787` で起動します。
 
 ---
 
 ## 🗄 データベース（D1）の操作
 
-データベースを初期化、またはマイグレーションデータやサンプルデータをローカルの D1 に適用するには、コンテナ内で `wrangler d1` コマンドを実行します。
-
-### サンプルデータの適用 (ローカル)
+ローカル D1 は移行前と同じ `src/.wrangler/state` に保存します。Worker を停止してから、必要な SQL を Miniflare で適用します。
 
 ```bash
-docker compose exec -T app npx wrangler d1 execute kaimono-memo-db --local --file=d1/seed.sql
+# テーブルを作成
+docker compose exec -T app npm run db:local -- d1/schema.sql
+
+# 必要な場合のみ、サンプルデータを上書き
+docker compose exec -T app npm run db:local -- d1/seed.sql
 ```
 
 ---
 
 ## 🌐 本番へのデプロイ
 
-`main` ブランチへコミットしプッシュすると、GitHub 連携により自動的に Cloudflare Workers へのビルド・デプロイが実行されます。
-手動でデプロイする場合は、`src/` ディレクトリで以下のコマンドを実行します：
+Cloudflare の GitHub 連携では、ルートを `src/`、ビルドコマンドを `npm run build`、デプロイコマンドを `npm run deploy` に設定します。既存の連携でもコマンドを確認してください。
+
+手動でデプロイする場合は、認証済みの環境で以下を実行します。
 
 ```bash
-npx wrangler deploy
+cd src
+npm run build
+npm run deploy
 ```
+
+Cloudflare Vite プラグインが Worker と静的ファイルを `.cloudflare/output/` に出力します。

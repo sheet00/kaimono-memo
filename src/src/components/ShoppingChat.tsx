@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive,
+  useAuiState, useExternalStoreRuntime, type ThreadMessageLike,
+} from '@assistant-ui/react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faArrowUp, faBasketShopping, faCheck, faPlus, faSquare } from '@fortawesome/free-solid-svg-icons'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { execute, history, type Board, type Turn } from '../chat'
 
 type Props = {
@@ -10,19 +16,55 @@ type Props = {
   visible: boolean
 }
 
+function UserMessage() {
+  return <MessagePrimitive.Root className="chat-user"><MessagePrimitive.Parts /></MessagePrimitive.Root>
+}
+
+function AssistantMessage() {
+  const results = useAuiState(s => s.message.metadata.custom?.results) as Turn['results'] | undefined
+  return <MessagePrimitive.Root className="chat-answer">
+    <MessagePrimitive.Parts />
+    {!!results?.length && <ul>{results.map(result =>
+      <li key={result.callId}>
+        <FontAwesomeIcon icon={faCheck} />
+        <strong>{result.name}</strong><span>{result.detail}</span>
+      </li>)}</ul>}
+  </MessagePrimitive.Root>
+}
+
+const convertMessage = (message: ThreadMessageLike) => message
+
 export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
-  const [text, setText] = useState('')
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
-  const log = useRef<HTMLDivElement>(null)
   const snapshot = JSON.stringify(board)
   const latest = useRef(snapshot)
   useEffect(() => { latest.current = snapshot }, [snapshot])
-  useEffect(() => {
-    if (visible && log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [visible, turns, pending, error, saving])
+  const messages = useMemo(() => {
+    const list: ThreadMessageLike[] = []
+    turns.forEach((turn, i) => {
+      list.push({ id: `user-${i}`, role: 'user', content: turn.text },
+        { id: `reply-${i}`, role: 'assistant', content: turn.reply, metadata: { custom: { results: turn.results } } })
+    })
+    if (pending) list.push({ id: `user-${turns.length}`, role: 'user', content: pending })
+    return list
+  }, [turns, pending])
+
+  const runtime = useExternalStoreRuntime({
+    messages, convertMessage, isRunning: !!pending,
+    onNew: async message => {
+      const input = message.content.filter(part => part.type === 'text').map(part => part.text).join('').trim()
+      if (input) await send(input)
+    },
+    onCancel: async () => {
+      request.current?.abort()
+      request.current = null
+      setPending('')
+      runtime.thread.composer.setText(pending)
+    },
+  })
 
   function reset() {
     request.current?.abort()
@@ -30,16 +72,17 @@ export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }:
     setTurns([])
     setPending('')
     setError('')
-    setText('')
+    runtime.thread.composer.setText('')
   }
 
-  async function send() {
-    const input = text.trim()
-    if (!input || request.current || saving) return
+  async function send(input: string) {
+    if (request.current || saving) {
+      runtime.thread.composer.setText(input)
+      return
+    }
     const controller = new AbortController()
     request.current = controller
     setPending(input)
-    setText('')
     setError('')
     const requestId = crypto.getRandomValues(new Uint32Array(2)).join('-')
     const started = performance.now()
@@ -80,7 +123,7 @@ export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }:
         : e instanceof Error && /[ぁ-龯]/.test(e.message) ? e.message
         : stage === '送信' ? '応答を受信できませんでした。' : '処理に失敗しました。'
       setError(`${stage}：${detail}（ID ${requestId}）`)
-      setText(input)
+      runtime.thread.composer.setText(input)
     } finally {
       clearTimeout(timer)
       if (request.current === controller) {
@@ -91,31 +134,38 @@ export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }:
   }
 
   if (!visible) return null
-  return <section className="chat" aria-label="買い物チャット">
-    <header><strong>買い物チャット</strong><button onClick={reset}>新しい会話</button></header>
-    <div className="chat-log" ref={log} role="log">
-      {!turns.length && !pending && <div className="chat-intro">
-        <h2>何をチェックしますか？</h2>
-        <p>カードの追加やチェックができます。</p>
-        {['牛乳とパンをチェックして', '豆乳のカードを追加して'].map(example =>
-          <button key={example} onClick={() => setText(example)}>{example}</button>)}
-      </div>}
-      {turns.map((turn, index) => <div key={index}>
-        <p className="chat-user">{turn.text}</p>
-        <div className="chat-answer">{turn.reply}
-          {turn.results.map(result => <div key={result.callId}>{result.name} · {result.detail}</div>)}
-        </div>
-      </div>)}
-      {pending && <><p className="chat-user">{pending}</p><p>確認しています…</p></>}
-      {error && <p role="alert">{error}</p>}
-    </div>
-    <form onSubmit={event => { event.preventDefault(); void send() }}>
-      <input aria-label="チャットの入力" placeholder="カードの追加やチェックを指示" maxLength={1000}
-        value={text} disabled={!!pending} onChange={e => setText(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault() }} />
-      <button disabled={!text.trim() || !!pending || !!saving}>送信</button>
-    </form>
-    {saving === 'failed' && <button role="alert" onClick={retry}>保存できませんでした。保存を再試行</button>}
-    {saving === 'saving' && <small>保存中…</small>}
-  </section>
+  return <AssistantRuntimeProvider runtime={runtime}>
+    <ThreadPrimitive.Root className="chat" aria-label="買い物チャット">
+      <header>
+        <strong>買い物チャット</strong>
+        <button onClick={reset}><FontAwesomeIcon icon={faPlus} /> 新しい会話</button>
+      </header>
+      <ThreadPrimitive.Viewport className="chat-log" role="log">
+        <ThreadPrimitive.Empty>
+          <div className="chat-intro">
+            <FontAwesomeIcon icon={faBasketShopping} />
+            <h2>何をチェックしますか？</h2>
+            <p>カードの追加やチェックができます。</p>
+            {['牛乳とパンをチェックして', '豆乳のカードを追加して'].map(example =>
+              <ThreadPrimitive.Suggestion key={example} prompt={example} send={false}>
+                {example}
+              </ThreadPrimitive.Suggestion>)}
+          </div>
+        </ThreadPrimitive.Empty>
+        <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+        {pending && <p className="chat-pending">確認しています…</p>}
+        {error && <p role="alert">{error}</p>}
+      </ThreadPrimitive.Viewport>
+      {saving === 'failed' && <button onClick={retry}>保存できませんでした。保存を再試行</button>}
+      {saving === 'saving' && <small>保存中…</small>}
+      <ComposerPrimitive.Root>
+        <ComposerPrimitive.Input aria-label="チャットの入力" placeholder="メッセージを入力"
+          maxLength={1000} maxRows={5} disabled={!!pending} submitMode={saving ? 'none' : 'enter'}
+          unstable_insertNewlineOnTouchEnter />
+        {pending
+          ? <ComposerPrimitive.Cancel aria-label="停止"><FontAwesomeIcon icon={faSquare} /></ComposerPrimitive.Cancel>
+          : <ComposerPrimitive.Send aria-label="送信" disabled={!!saving || undefined}><FontAwesomeIcon icon={faArrowUp} /></ComposerPrimitive.Send>}
+      </ComposerPrimitive.Root>
+    </ThreadPrimitive.Root>
+  </AssistantRuntimeProvider>
 }

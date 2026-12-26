@@ -1,6 +1,10 @@
 services:
   app:
-    image: node:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:26-slim
+        RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
     working_dir: /app
     volumes:
       - ./src:/app

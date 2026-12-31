@@ -32,6 +32,7 @@ function AssistantMessage() {
   </MessagePrimitive.Root>
 }
 
+const REQUEST_TIMEOUT_SECONDS = 120
 const convertMessage = (message: ThreadMessageLike) => message
 
 export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }: Props) {
@@ -88,7 +89,10 @@ export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }:
     const started = performance.now()
     let stage = 'リクエスト準備'
     let status: number | undefined
-    const timer = setTimeout(() => controller.abort(new DOMException('45s', 'TimeoutError')), 45000)
+    const timer = setTimeout(
+      () => controller.abort(new DOMException(`${REQUEST_TIMEOUT_SECONDS}s`, 'TimeoutError')),
+      REQUEST_TIMEOUT_SECONDS * 1000,
+    )
     try {
       const body = JSON.stringify({ ...board, messages: history(turns, input) })
       stage = '送信'
@@ -119,7 +123,7 @@ export function ShoppingChat({ board, endpoint, apply, saving, retry, visible }:
       console.error('[chat] request failed', {
         requestId, endpoint, stage, status, elapsedMs: Math.round(performance.now() - started),
       }, e)
-      const detail = controller.signal.aborted ? '45秒でタイムアウトしました。'
+      const detail = controller.signal.aborted ? `${REQUEST_TIMEOUT_SECONDS}秒でタイムアウトしました。`
         : e instanceof Error && /[ぁ-龯]/.test(e.message) ? e.message
         : stage === '送信' ? '応答を受信できませんでした。' : '処理に失敗しました。'
       setError(`${stage}：${detail}（ID ${requestId}）`)

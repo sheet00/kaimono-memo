@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { faGripVertical, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faGripVertical, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { KeyboardEvent } from 'react'
 import type { BoardItem } from '../types/board'
@@ -122,7 +122,11 @@ export function SortableItemCard({
           type="button"
           className="item-card-body"
           onClick={() => onToggleChecked(item.id)}
+          aria-pressed={checked}
         >
+          <span className={`item-check-circle ${checked ? 'is-checked' : ''}`} aria-hidden="true">
+            {checked ? <FontAwesomeIcon icon={faCheck} /> : null}
+          </span>
           <p className="item-name">{item.name}</p>
         </button>
       )}

@@ -1,3 +1,6 @@
+import { faCheck } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+
 type ShoppingEntry = {
   key: string
   item: string
@@ -23,7 +26,10 @@ export function ShoppingBoard({
     <section className="shopping-page" aria-label="買い物リスト画面">
       <div className="shopping-page-board">
         <section className="shopping-page-card">
-          <h1>買い物リスト</h1>
+          <div className="shopping-card-header">
+            <h1>買い物リスト</h1>
+            <span className="shopping-count-badge">{shoppingItems.length}</span>
+          </div>
           {shoppingItems.length === 0 ? (
             <p>リスト一覧でチェックしたものがここに出ます。</p>
           ) : (
@@ -35,6 +41,7 @@ export function ShoppingBoard({
                   className="shopping-item shopping-item-button"
                   onClick={() => onMoveToBasket(entry.key)}
                 >
+                  <span className="item-check-circle" aria-hidden="true" />
                   <span className="shopping-item-name">{entry.item}</span>
                   <span className="shopping-item-source">{entry.sourceTitle}</span>
                 </button>
@@ -44,7 +51,10 @@ export function ShoppingBoard({
         </section>
 
         <section className="shopping-page-card">
-          <h1>カゴ</h1>
+          <div className="shopping-card-header">
+            <h1>カゴ</h1>
+            <span className="shopping-count-badge is-basket">{basketItems.length}</span>
+          </div>
           {basketItems.length === 0 ? (
             <p>買い物リスト側の項目をタップすると、ここへ入ります。</p>
           ) : (
@@ -57,6 +67,9 @@ export function ShoppingBoard({
                     className="shopping-item shopping-item-button is-basket"
                     onClick={() => onMoveBackToShopping(entry.key)}
                   >
+                    <span className="item-check-circle is-checked" aria-hidden="true">
+                      <FontAwesomeIcon icon={faCheck} />
+                    </span>
                     <span className="shopping-item-name">{entry.item}</span>
                     <span className="shopping-item-source">{entry.sourceTitle}</span>
                   </button>
